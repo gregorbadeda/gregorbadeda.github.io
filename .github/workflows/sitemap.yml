@@ -1,1 +1,72 @@
+name: Website und Sitemap veröffentlichen
 
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Repository laden
+        uses: actions/checkout@v4
+
+      - name: GitHub Pages konfigurieren
+        uses: actions/configure-pages@v5
+
+      - name: Sitemap erstellen
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from urllib.parse import quote
+          import xml.etree.ElementTree as ET
+
+          base = "https://www.esperanto-literatur.de/"
+          root = ET.Element("urlset", {
+              "xmlns": "http://www.sitemaps.org/schemas/sitemap/0.9"
+          })
+
+          for file in sorted(Path(".").rglob("*.html")):
+              if any(p.startswith(".") for p in file.parts):
+                  continue
+
+              if file.name == "404.html":
+                  continue
+
+              path = file.as_posix()
+
+              if file.name == "index.html":
+                  path = path[:-len("index.html")]
+
+              url = ET.SubElement(root, "url")
+              ET.SubElement(url, "loc").text = base + quote(path)
+
+          tree = ET.ElementTree(root)
+          ET.indent(tree, space="  ")
+          tree.write("sitemap.xml", encoding="UTF-8",
+                     xml_declaration=True)
+          PY
+
+      - name: Website vorbereiten
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+
+      - name: Website veröffentlichen
+        id: deployment
+        uses: actions/deploy-pages@v4
