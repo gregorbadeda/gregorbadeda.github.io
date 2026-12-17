@@ -42,8 +42,8 @@ jobs:
           })
 
           for file in sorted(Path(".").rglob("*")):
-            if file.suffix.lower() not in (".html", ".pdf", ".epub"):
-          continue
+              if file.suffix.lower() not in (".html", ".pdf", ".epub"):
+                  continue
               if any(p.startswith(".") for p in file.parts):
                   continue
 
